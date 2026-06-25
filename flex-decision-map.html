@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
+<title>Flex Decision Map — Leominster 01453</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html,body{width:100%;height:100%;font-family:-apple-system,'Segoe UI',Arial,sans-serif;background:#15171c;overflow:hidden;}
+  #app{display:flex;flex-direction:column;height:100vh;height:100dvh;}
+
+  /* ── HEADER ── */
+  #header{
+    background:#11141a;color:#e8edf5;padding:10px 14px 8px;
+    padding-top:max(10px,env(safe-area-inset-top));
+    flex-shrink:0;border-bottom:1px solid #262c38;
+  }
+  #header .row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;}
+  #header h1{font-size:15px;font-weight:700;letter-spacing:.2px;}
+  #header .count{font-size:12px;color:#7fd6a8;font-weight:600;white-space:nowrap;}
+  #lang-switch{display:flex;border:1px solid #323a48;border-radius:7px;overflow:hidden;}
+  .lang-btn{background:#1a1e26;color:#7a8597;border:none;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;}
+  .lang-btn.active{background:#2563eb;color:#fff;}
+  #header .sub{font-size:11px;color:#7a8597;margin-top:2px;}
+  #origin-edit{background:#1e3a5f;border:1px solid #2563eb;color:#cfe2ff;font-size:11.5px;font-weight:600;cursor:pointer;padding:4px 10px;border-radius:13px;font-family:inherit;margin-top:3px;display:inline-flex;align-items:center;gap:4px;}
+  #origin-edit:active{opacity:.6;}
+  #origin-panel{max-height:0;overflow:hidden;transition:max-height .3s ease;}
+  #origin-panel.open{max-height:340px;overflow-y:auto;}
+  #origin-quick-label{font-size:11px;color:#7a8597;margin-top:9px;margin-bottom:6px;}
+  #origin-quick{display:flex;flex-wrap:wrap;gap:6px;}
+  .town{font-size:12px;font-weight:600;padding:7px 11px;border-radius:8px;border:1px solid #2563eb;background:#1e3a5f;color:#cfe2ff;cursor:pointer;}
+  .town:active{background:#2563eb;}
+  .town.sel{background:#2563eb;color:#fff;}
+  #origin-or{text-align:center;font-size:10px;color:#5a6575;margin:10px 0 6px;}
+  #origin-btns{display:flex;gap:7px;margin-top:9px;}
+  .origin-action{flex:1;font-size:11.5px;font-weight:600;padding:8px 6px;border-radius:7px;border:1px solid #323a48;background:#1a1e26;color:#c4cdda;cursor:pointer;}
+  .origin-action:active{background:#252b36;}
+  #use-gps{background:#1e3a5f;border-color:#2563eb;color:#cfe2ff;}
+  #origin-form{display:flex;gap:7px;margin-top:7px;}
+  #origin-input{flex:1;background:#0c0f14;border:1px solid #323a48;border-radius:7px;padding:8px 10px;color:#e8edf5;font-size:13px;font-family:inherit;}
+  #origin-input:focus{outline:none;border-color:#2563eb;}
+  #origin-go{background:#2563eb;color:#fff;border:none;border-radius:7px;padding:8px 14px;font-size:12.5px;font-weight:600;cursor:pointer;}
+  #origin-status{font-size:10.5px;margin-top:6px;min-height:13px;color:#7a8597;}
+  #origin-status.err{color:#fca5a5;}
+  #origin-status.ok{color:#7fd6a8;}
+  #origin-status.warn{color:#fbbf24;}
+
+  /* ── TIME MODE ── */
+  #mode{display:flex;margin:9px 14px 0;background:#0c0f14;border-radius:8px;border:1px solid #262c38;overflow:hidden;flex-shrink:0;}
+  .mode-btn{flex:1;padding:9px 4px;font-size:12.5px;font-weight:600;border:none;cursor:pointer;color:#7a8597;background:transparent;transition:background .15s,color .15s;}
+  .mode-btn.active{background:#2563eb;color:#fff;}
+
+  /* ── PRESETS ── */
+  #presets{display:flex;gap:7px;margin:9px 0 0;padding:0 14px;overflow-x:auto;flex-shrink:0;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+  #presets::-webkit-scrollbar{display:none;}
+  .preset{flex:0 0 auto;font-size:11.5px;font-weight:600;padding:6px 12px;border-radius:14px;border:1px solid #323a48;background:#1a1e26;color:#c4cdda;cursor:pointer;white-space:nowrap;transition:all .15s;}
+  .preset.active{background:#2563eb;border-color:#3b82f6;color:#fff;}
+
+  /* ── COLLAPSIBLE FILTER ── */
+  #filter-toggle{margin:9px 14px 0;font-size:11px;color:#7a8597;cursor:pointer;display:flex;align-items:center;gap:5px;flex-shrink:0;user-select:none;}
+  #filter-toggle .chev{transition:transform .2s;}
+  #filter-toggle.open .chev{transform:rotate(90deg);}
+  #filter-body{max-height:0;overflow:hidden;transition:max-height .25s ease;flex-shrink:0;}
+  #filter-body.open{max-height:200px;}
+  #filter-inner{padding:8px 14px 4px;}
+  #slider-row{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#7a8597;margin-bottom:7px;}
+  #time-label{color:#93c5fd;font-weight:600;}
+  #time-slider{width:100%;accent-color:#2563eb;margin-top:4px;}
+  #chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px;}
+  .chip{font-size:10.5px;font-weight:600;padding:4px 9px;border-radius:12px;border:1.5px solid transparent;cursor:pointer;white-space:nowrap;transition:opacity .15s;}
+  .chip.off{opacity:.32;}
+
+  /* ── MAP ── */
+  #map-wrap{position:relative;flex-shrink:0;height:34vh;height:34dvh;min-height:180px;border-bottom:1px solid #262c38;transition:height .25s ease;}
+  #map-wrap.collapsed{height:0;min-height:0;border:none;}
+  #map{width:100%;height:100%;background:#1a1e26;}
+  #map-collapse{position:absolute;top:8px;right:8px;z-index:600;background:rgba(17,20,26,.92);color:#e8edf5;border:1px solid #323a48;border-radius:7px;padding:6px 9px;font-size:11px;font-weight:600;cursor:pointer;}
+  #map-legend{position:absolute;bottom:6px;left:6px;z-index:600;background:rgba(17,20,26,.9);border:1px solid #262c38;border-radius:7px;padding:6px 9px;font-size:10px;color:#c4cdda;display:flex;gap:10px;}
+  #map-legend span{display:flex;align-items:center;gap:4px;}
+  #map-legend i{width:9px;height:9px;border-radius:50%;display:inline-block;}
+  #route-status{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:600;
+    background:rgba(17,20,26,.94);border:1px solid #323a48;border-radius:14px;padding:5px 12px;
+    font-size:11px;font-weight:600;color:#cfe2ff;max-width:78%;text-align:center;
+    opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #route-status.show{opacity:1;}
+  #route-status.ok{color:#7fd6a8;border-color:#2f6b4d;}
+  #route-status.warn{color:#fbbf24;border-color:#6b5a2f;}
+
+  /* live routed value shown on the selected list row + popup */
+  .routeline{font-size:10.5px;font-weight:700;color:#67e8f9;display:inline-flex;align-items:center;gap:3px;}
+  .routeline.straight{color:#fbbf24;}
+  .est-tag{font-size:8.5px;font-weight:600;color:#a78bfa;}
+
+  /* ── LIST ── */
+  #list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:max(14px,env(safe-area-inset-bottom));background:#15171c;}
+  .item{padding:11px 14px;border-bottom:1px solid #1f242d;display:flex;align-items:center;gap:11px;cursor:pointer;transition:background .12s;}
+  .item:active{background:#1e242e;}
+  .item.selected{background:#16263d;}
+  .item.selected .rank{outline:2px solid #fbbf24;}
+  .rank{flex-shrink:0;width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#0c0f14;}
+  .item-mid{flex:1;min-width:0;}
+  .item-name{font-size:13.5px;font-weight:600;color:#e8edf5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .item-meta{font-size:10.5px;color:#7a8597;margin-top:1px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .type-dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0;}
+  .approx{font-size:9px;color:#a78bfa;border:1px solid #4c3f7a;border-radius:4px;padding:0 4px;}
+  .pmflag{font-size:9px;font-weight:700;color:#fca5a5;background:#3a1f1f;border-radius:4px;padding:1px 5px;}
+  .item-right{flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:5px;}
+  .bigtime{font-size:19px;font-weight:800;line-height:1;}
+  .bigtime small{font-size:9px;font-weight:500;color:#7a8597;}
+  .navrow{display:flex;gap:5px;}
+  .navbtn{font-size:10px;font-weight:700;padding:4px 8px;border-radius:6px;text-decoration:none;line-height:1;}
+  .nav-g{background:#1a73e8;color:#fff;}
+  .nav-w{background:#33ccff;color:#06243a;}
+
+  .tier-green{color:#34d399;}
+  .tier-yellow{color:#fbbf24;}
+  .tier-red{color:#f87171;}
+  .bg-green{background:#34d399;}
+  .bg-yellow{background:#fbbf24;}
+  .bg-red{background:#f87171;}
+
+  #empty{padding:30px 20px;text-align:center;color:#7a8597;font-size:13px;}
+
+  /* approximate pin uses dashed ring via class on divicon */
+  .pin{display:flex;align-items:center;justify-content:center;font-weight:800;color:#0c0f14;border:2.5px solid #fff;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.5);font-size:12px;}
+  .pin.approx-pin{border-style:dashed;border-color:#e8edf5;}
+  .pin-origin{background:#ef4444;border:3px solid #fff;border-radius:50%;box-shadow:0 0 10px rgba(239,68,68,.8);display:flex;align-items:center;justify-content:center;font-size:13px;}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="header">
+    <div class="row">
+      <h1 id="t-title">🚗 Flex Decision Map</h1>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <div id="lang-switch">
+          <button class="lang-btn active" data-lang="en">EN</button>
+          <button class="lang-btn" data-lang="pt">PT</button>
+          <button class="lang-btn" data-lang="es">ES</button>
+        </div>
+        <div class="count" id="count">27 of 27</div>
+      </div>
+    </div>
+    <div class="sub" id="origin-line">
+      <span id="t-startlabel">Starting point — tap to change:</span><br>
+      <button id="origin-edit">📍 <span id="origin-name">Leominster, MA 01453</span> ▾</button>
+    </div>
+    <div id="origin-panel">
+      <div id="origin-quick-label" data-t="taptown">Tap a starting town:</div>
+      <div id="origin-quick"></div>
+      <div id="origin-or">— or —</div>
+      <div id="origin-btns">
+        <button class="origin-action" id="use-gps" data-t="gps">🛰 My GPS location</button>
+        <button class="origin-action" id="reset-origin" data-t="reset">↺ Reset to Leominster</button>
+      </div>
+      <div id="origin-form">
+        <input type="text" id="origin-input" placeholder="City, ZIP, or address (needs Safari)…" autocomplete="off"/>
+        <button id="origin-go" data-t="set">Set</button>
+      </div>
+      <div id="origin-status"></div>
+    </div>
+  </div>
+
+  <div id="mode">
+    <button class="mode-btn active" data-mode="nt" data-t="m_nt">No Traffic</button>
+    <button class="mode-btn" data-mode="am" data-t="m_am">7–9 AM</button>
+    <button class="mode-btn" data-mode="pm" data-t="m_pm">3–5 PM</button>
+  </div>
+
+  <div id="presets"></div>
+
+  <div id="filter-toggle"><span class="chev">▸</span> <span data-t="filters">Filters &amp; max drive time</span></div>
+  <div id="filter-body">
+    <div id="filter-inner">
+      <div id="slider-row"><span data-t="maxdrive">Max drive time</span><span id="time-label">Any</span></div>
+      <input type="range" id="time-slider" min="25" max="150" step="5" value="150"/>
+      <div id="chips"></div>
+    </div>
+  </div>
+
+  <div id="map-wrap">
+    <div id="map"></div>
+    <div id="route-status"></div>
+    <button id="map-collapse" data-t="hidemap">Hide map ▲</button>
+    <div id="map-legend">
+      <span><i class="bg-green"></i><span data-t="lg_good">Good</span></span>
+      <span><i class="bg-yellow"></i><span data-t="lg_maybe">Maybe</span></span>
+      <span><i class="bg-red"></i><span data-t="lg_skip">Skip</span></span>
+      <span><i style="background:#ef4444"></i><span data-t="lg_home">Home</span></span>
+    </div>
+  </div>
+
+  <div id="list"></div>
+</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+const HOME = { lat:42.5251, lng:-71.7598, label:'Leominster, MA 01453' };
+let ORIGIN = { ...HOME };          // current origin (mutable)
+let originMoved = false;            // true once user changes it
+
+const TYPE_COLORS = {
+  'Amazon.com':'#3b82f6','Sub Same-Day':'#9333ea','Neighborhood Delivery':'#22c55e',
+  'Fresh Online':'#f97316','Community Delivery':'#ef4444','Fresh Stores':'#06b6d4',
+};
+const TYPE_SHORT = {
+  'Amazon.com':'Amz.com','Sub Same-Day':'Sub Same-Day','Neighborhood Delivery':'Neighborhood',
+  'Fresh Online':'Fresh Online','Community Delivery':'Community','Fresh Stores':'Fresh Stores',
+};
+
+// approximate = area pin, not a real warehouse address
+const LOCATIONS = [
+  { name:'Littleton (DKO1)',type:'Amazon.com',lat:42.5500,lng:-71.4919,miles:20,nt:25,am:30,pm:35,addr:'151-153 Taylor St, Littleton MA',approx:false},
+  { name:'Westborough MA (VMA1)',type:'Sub Same-Day',lat:42.2847,lng:-71.5858,miles:30,nt:35,am:45,pm:50,addr:'64 Otis St, Westborough MA',approx:false},
+  { name:'Nashua (DBO6)',type:'Amazon.com',lat:42.7554,lng:-71.4676,miles:37,nt:45,am:55,pm:60,addr:'10 State St, Nashua NH',approx:false},
+  { name:'Wilmington (DAS8)',type:'Amazon.com',lat:42.5570,lng:-71.1600,miles:46,nt:55,am:70,pm:80,addr:'110 Fordham Rd, Wilmington MA',approx:false},
+  { name:'Wilmington MA (VRH2/SRH2)',type:'Sub Same-Day',lat:42.5734,lng:-71.1540,miles:47,nt:55,am:70,pm:80,addr:'Wilmington MA area',approx:true},
+  { name:'Manchester (RMA3)',type:'Community Delivery',lat:42.9956,lng:-71.4548,miles:55,nt:65,am:75,pm:85,addr:'Manchester NH area',approx:true},
+  { name:'Bellingham (DCB8)',type:'Amazon.com',lat:42.0855,lng:-71.4746,miles:55,nt:60,am:75,pm:90,addr:'Bellingham MA area',approx:true},
+  { name:'Haverhill (DTB9)',type:'Amazon.com',lat:42.7817,lng:-71.0664,miles:61,nt:70,am:85,pm:90,addr:'25 Computer Dr, Haverhill MA',approx:false},
+  { name:'Hooksett (DNH2)',type:'Amazon.com',lat:43.0781,lng:-71.4702,miles:65,nt:75,am:90,pm:95,addr:'400 Quality Dr, Hooksett NH',approx:false},
+  { name:'Amherst (MAX5)',type:'Fresh Stores',lat:42.3732,lng:-72.5199,miles:65,nt:80,am:90,pm:100,addr:'Amherst MA area',approx:true},
+  { name:'Old Cambridge',type:'Neighborhood Delivery',lat:42.3736,lng:-71.1106,miles:50,nt:65,am:90,pm:110,addr:'Old Cambridge area',approx:true},
+  { name:'Somerville',type:'Neighborhood Delivery',lat:42.3876,lng:-71.0995,miles:50,nt:65,am:90,pm:110,addr:'Somerville MA area',approx:true},
+  { name:'East Somerville',type:'Neighborhood Delivery',lat:42.3877,lng:-71.0831,miles:51,nt:65,am:90,pm:110,addr:'East Somerville MA area',approx:true},
+  { name:'Horace Mann',type:'Neighborhood Delivery',lat:42.3490,lng:-71.1500,miles:51,nt:65,am:90,pm:110,addr:'Horace Mann area, Boston MA',approx:true},
+  { name:'Norwood (DCB4)',type:'Amazon.com',lat:42.1763,lng:-71.1990,miles:62,nt:70,am:95,pm:105,addr:'145 Morse St, Norwood MA',approx:false},
+  { name:'Canton (DMH4)',type:'Amazon.com',lat:42.1801,lng:-71.1333,miles:66,nt:75,am:100,pm:115,addr:'Canton MA area',approx:true},
+  { name:'Charlestown',type:'Neighborhood Delivery',lat:42.3782,lng:-71.0602,miles:54,nt:70,am:100,pm:120,addr:'Charlestown, Boston MA',approx:true},
+  { name:'Everett (UMA4)',type:'Fresh Online',lat:42.3974,lng:-71.0584,miles:54,nt:70,am:100,pm:120,addr:'Everett MA area',approx:true},
+  { name:'North Chelsea',type:'Neighborhood Delivery',lat:42.3995,lng:-71.0331,miles:55,nt:70,am:100,pm:120,addr:'North Chelsea MA area',approx:true},
+  { name:'South Chelsea',type:'Neighborhood Delivery',lat:42.3910,lng:-71.0400,miles:55,nt:70,am:100,pm:120,addr:'South Chelsea MA area',approx:true},
+  { name:'Boston (UMA3)',type:'Fresh Online',lat:42.3330,lng:-71.0745,miles:56,nt:70,am:100,pm:120,addr:'Boston MA area',approx:true},
+  { name:'Salem (DAS7)',type:'Amazon.com',lat:42.5220,lng:-70.8990,miles:65,nt:80,am:105,pm:120,addr:'55 Loring Ave, Salem MA',approx:false},
+  { name:'Revere (DKO9)',type:'Amazon.com',lat:42.4143,lng:-71.0025,miles:58,nt:75,am:105,pm:130,addr:'Revere MA area (DKO9)',approx:true},
+  { name:'Revere (DMH9)',type:'Amazon.com',lat:42.4112,lng:-71.0097,miles:58,nt:75,am:105,pm:130,addr:'Revere MA area (DMH9)',approx:true},
+  { name:'Bridgewater MA (VMA2)',type:'Sub Same-Day',lat:41.9775,lng:-70.9995,miles:81,nt:90,am:115,pm:130,addr:'1025 Elm St, Bridgewater MA',approx:false},
+  { name:'Middleborough (DBO9)',type:'Amazon.com',lat:41.9005,lng:-70.9742,miles:93,nt:100,am:120,pm:135,addr:'30 Commerce Blvd, Middleborough MA',approx:false},
+  { name:'Plymouth (DAS9)',type:'Amazon.com',lat:41.9471,lng:-70.7171,miles:103,nt:110,am:130,pm:150,addr:'50 Prestige Way, Plymouth MA',approx:false},
+];
+
+// ── GEO + RESCALING ───────────────────────────────────────────────────────────
+function haversine(aLat,aLng,bLat,bLng){
+  const R=3958.8, toR=Math.PI/180;
+  const dLat=(bLat-aLat)*toR, dLng=(bLng-aLng)*toR;
+  const s=Math.sin(dLat/2)**2 + Math.cos(aLat*toR)*Math.cos(bLat*toR)*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.sqrt(s));   // miles, straight line
+}
+// capture each location's baseline straight-line distance from HOME (the origin the
+// hand-calibrated times were built for). Used to rescale when origin changes.
+LOCATIONS.forEach(loc=>{
+  loc._homeCrow = haversine(HOME.lat,HOME.lng,loc.lat,loc.lng);
+  loc._base = { miles:loc.miles, nt:loc.nt, am:loc.am, pm:loc.pm };
+});
+// Recompute miles + times for the current ORIGIN. When origin == HOME, exact
+// original values are restored. Otherwise times scale by crow-distance ratio.
+function recomputeForOrigin(){
+  LOCATIONS.forEach(loc=>{
+    if (!originMoved){
+      loc.miles=loc._base.miles; loc.nt=loc._base.nt; loc.am=loc._base.am; loc.pm=loc._base.pm;
+      return;
+    }
+    const newCrow = haversine(ORIGIN.lat,ORIGIN.lng,loc.lat,loc.lng);
+    const ratio = loc._homeCrow>0.5 ? newCrow/loc._homeCrow : 1;
+    // miles scales directly off crow ratio against original road miles
+    loc.miles = Math.max(1, Math.round(loc._base.miles*ratio));
+    // times scale off the same ratio but keep a small fixed floor (local handling time)
+    loc.nt = Math.max(5, Math.round(loc._base.nt*ratio));
+    loc.am = Math.max(6, Math.round(loc._base.am*ratio));
+    loc.pm = Math.max(7, Math.round(loc._base.pm*ratio));
+  });
+}
+// ── i18n ──────────────────────────────────────────────────────────────────────
+let lang = 'en';
+const I18N = {
+  en:{
+    title:'🚗 Flex Decision Map', startlabel:'Starting point — tap to change:',
+    taptown:'Tap a starting town:', gps:'🛰 My GPS location', reset:'↺ Reset to Leominster',
+    set:'Set', addrph:'City, ZIP, or address (needs Safari)…',
+    m_nt:'No Traffic', m_am:'7–9 AM', m_pm:'3–5 PM',
+    filters:'Filters & max drive time', maxdrive:'Max drive time', anytime:'Any',
+    hidemap:'Hide map ▲', showmap:'Show map ▼',
+    lg_good:'Good', lg_maybe:'Maybe', lg_skip:'Skip', lg_home:'Home',
+    of:'of', minlabel:'min', taprow:'tap a row for nav',
+    worth:'✓ Worth it', depends:'~ Depends on pay', skipunless:'✕ Skip unless premium',
+    mnt:'No traffic', mam:'7–9 AM', mpm:'3–5 PM',
+    miles:'Miles', approxarea:'approx. area', pmadds:'PM adds', vsfree:'min vs free-flow',
+    approxnote:'📍 Approximate area — exact pickup not public',
+    rt_route:'Route', rt_routing:'Routing…', rt_straight:'Straight-line est.',
+    rt_ok:'✓ Live route from current start', rt_unavail:'Routing unavailable — straight-line estimate',
+    est:'est.', estnote:'⚠ Times below are distance estimates from this start',
+    nomatch:'No locations match.', trymore:'Try a higher max time or different filters.',
+    p_best:'Best now', p_u60:'Under 60', p_avoid:'Avoid Boston', p_am:'AM run', p_pm:'PM run', p_all:'Show all',
+    st_home:'✓ Home — original calibrated times', st_reest:'· times re-estimated by distance',
+    st_search:'Searching…', st_locating:'Locating… (allow the permission prompt)',
+    st_gpsoff:'GPS not available here — type a city below instead',
+    st_https:'GPS needs HTTPS. Open in Safari, or type a city below',
+    st_gpsloc:'✓ Using your location ', st_denied:'Permission denied. Tip: open in Safari for GPS, or type a city below',
+    st_timeout:'Location timed out — type a city below instead',
+    st_couldnt:'Could not get location — type a city below instead',
+    st_typefirst:'Type a city, ZIP, or address first', st_originset:'✓ Origin set ',
+    st_back:'✓ Back to Leominster · original calibrated times',
+    err_blocked:'Search blocked here — try opening in Safari', err_busy:'Geocoder busy — try again in a moment',
+    err_nomatch:'No match — try "City, ST" or a ZIP',
+  },
+  pt:{
+    title:'🚗 Mapa de Decisão Flex', startlabel:'Ponto de partida — toque para mudar:',
+    taptown:'Toque numa cidade de partida:', gps:'🛰 Minha localização GPS', reset:'↺ Voltar para Leominster',
+    set:'OK', addrph:'Cidade, CEP ou endereço (precisa do Safari)…',
+    m_nt:'Sem Trânsito', m_am:'7–9h', m_pm:'15–17h',
+    filters:'Filtros & tempo máx. de viagem', maxdrive:'Tempo máx. de viagem', anytime:'Qualquer',
+    hidemap:'Ocultar mapa ▲', showmap:'Mostrar mapa ▼',
+    lg_good:'Bom', lg_maybe:'Talvez', lg_skip:'Pular', lg_home:'Casa',
+    of:'de', minlabel:'min', taprow:'toque numa linha p/ navegar',
+    worth:'✓ Vale a pena', depends:'~ Depende do pagamento', skipunless:'✕ Evite, salvo se pagar bem',
+    mnt:'Sem trânsito', mam:'7–9h', mpm:'15–17h',
+    miles:'Milhas', approxarea:'área aprox.', pmadds:'Tarde +', vsfree:'min vs. livre',
+    approxnote:'📍 Área aproximada — local exato não é público',
+    rt_route:'Rota', rt_routing:'Calculando rota…', rt_straight:'Est. linha reta',
+    rt_ok:'✓ Rota real do ponto atual', rt_unavail:'Rota indisponível — estimativa em linha reta',
+    est:'est.', estnote:'⚠ Tempos abaixo são estimativas por distância deste ponto',
+    nomatch:'Nenhum local corresponde.', trymore:'Tente um tempo maior ou outros filtros.',
+    p_best:'Melhores agora', p_u60:'Abaixo de 60', p_avoid:'Evitar Boston', p_am:'Manhã', p_pm:'Tarde', p_all:'Mostrar tudo',
+    st_home:'✓ Casa — tempos calibrados originais', st_reest:'· tempos reestimados por distância',
+    st_search:'Buscando…', st_locating:'Localizando… (permita o acesso)',
+    st_gpsoff:'GPS indisponível aqui — digite uma cidade abaixo',
+    st_https:'GPS precisa de HTTPS. Abra no Safari ou digite uma cidade',
+    st_gpsloc:'✓ Usando sua localização ', st_denied:'Permissão negada. Dica: abra no Safari para GPS, ou digite uma cidade',
+    st_timeout:'Localização expirou — digite uma cidade abaixo',
+    st_couldnt:'Não foi possível localizar — digite uma cidade abaixo',
+    st_typefirst:'Digite uma cidade, CEP ou endereço primeiro', st_originset:'✓ Partida definida ',
+    st_back:'✓ De volta a Leominster · tempos calibrados originais',
+    err_blocked:'Busca bloqueada aqui — tente abrir no Safari', err_busy:'Serviço ocupado — tente novamente',
+    err_nomatch:'Sem resultado — tente "Cidade, ST" ou um CEP',
+  },
+  es:{
+    title:'🚗 Mapa de Decisión Flex', startlabel:'Punto de partida — toca para cambiar:',
+    taptown:'Toca una ciudad de partida:', gps:'🛰 Mi ubicación GPS', reset:'↺ Volver a Leominster',
+    set:'OK', addrph:'Ciudad, código postal o dirección (requiere Safari)…',
+    m_nt:'Sin Tráfico', m_am:'7–9h', m_pm:'15–17h',
+    filters:'Filtros & tiempo máx. de viaje', maxdrive:'Tiempo máx. de viaje', anytime:'Cualquiera',
+    hidemap:'Ocultar mapa ▲', showmap:'Mostrar mapa ▼',
+    lg_good:'Bueno', lg_maybe:'Quizás', lg_skip:'Omitir', lg_home:'Casa',
+    of:'de', minlabel:'min', taprow:'toca una fila p/ navegar',
+    worth:'✓ Vale la pena', depends:'~ Depende del pago', skipunless:'✕ Evita, salvo buen pago',
+    mnt:'Sin tráfico', mam:'7–9h', mpm:'15–17h',
+    miles:'Millas', approxarea:'área aprox.', pmadds:'Tarde +', vsfree:'min vs. libre',
+    approxnote:'📍 Área aproximada — lugar exacto no es público',
+    rt_route:'Ruta', rt_routing:'Calculando ruta…', rt_straight:'Est. línea recta',
+    rt_ok:'✓ Ruta real desde el inicio actual', rt_unavail:'Ruta no disponible — estimación en línea recta',
+    est:'est.', estnote:'⚠ Tiempos abajo son estimaciones por distancia desde este inicio',
+    nomatch:'Ningún lugar coincide.', trymore:'Prueba un tiempo mayor u otros filtros.',
+    p_best:'Mejores ahora', p_u60:'Menos de 60', p_avoid:'Evitar Boston', p_am:'Mañana', p_pm:'Tarde', p_all:'Mostrar todo',
+    st_home:'✓ Casa — tiempos calibrados originales', st_reest:'· tiempos reestimados por distancia',
+    st_search:'Buscando…', st_locating:'Localizando… (permite el acceso)',
+    st_gpsoff:'GPS no disponible aquí — escribe una ciudad abajo',
+    st_https:'GPS requiere HTTPS. Abre en Safari o escribe una ciudad',
+    st_gpsloc:'✓ Usando tu ubicación ', st_denied:'Permiso denegado. Consejo: abre en Safari para GPS, o escribe una ciudad',
+    st_timeout:'Ubicación expiró — escribe una ciudad abajo',
+    st_couldnt:'No se pudo localizar — escribe una ciudad abajo',
+    st_typefirst:'Escribe una ciudad, código postal o dirección primero', st_originset:'✓ Origen fijado ',
+    st_back:'✓ De vuelta a Leominster · tiempos calibrados originales',
+    err_blocked:'Búsqueda bloqueada aquí — intenta abrir en Safari', err_busy:'Servicio ocupado — intenta de nuevo',
+    err_nomatch:'Sin resultado — prueba "Ciudad, ST" o código postal',
+  },
+};
+const T = (k)=> (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k;
+
+// preset keys stay constant; labels come from i18n
+const PRESET_KEYS = ['Best now','Under 60','Avoid Boston','AM run','PM run','Show all'];
+const PRESET_TKEY = {'Best now':'p_best','Under 60':'p_u60','Avoid Boston':'p_avoid','AM run':'p_am','PM run':'p_pm','Show all':'p_all'};
+
+function MODE_LABEL_(m){ return m==='nt'?T('mnt'):m==='am'?T('mam'):T('mpm'); }
+// directions origin: use live coords when moved, else the home address string
+function gOrigin(){ return originMoved ? `${ORIGIN.lat},${ORIGIN.lng}` : 'Leominster,+MA+01453'; }
+function timeFor(loc, mode){ return loc[mode]; }
+function score(loc, mode){
+  const t = timeFor(loc, mode);
+  let tier, color;
+  if (t <= 45){ tier='green';  color='#34d399'; }
+  else if (t <= 65){ tier='yellow'; color='#fbbf24'; }
+  else { tier='red'; color='#f87171'; }
+  const pmPenalty = loc.pm - loc.nt;          // how much worse PM is vs free-flow
+  const pmTrap = pmPenalty >= 20;
+  const bostonHeavy = /Boston|Cambridge|Somerville|Chelsea|Charlestown|Everett|Horace|Revere/.test(loc.name);
+  return { t, tier, color, pmPenalty, pmTrap, bostonHeavy };
+}
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let mode='nt', maxTime=150, activeTypes=new Set(Object.keys(TYPE_COLORS)), selectedIdx=null, activePreset=null;
+const markers={};
+let map, tileLayer, originMarker;
+let routeLayer=null;          // current route polyline(s) on the map (only one at a time)
+let routeInfo=null;           // {idx, miles, min|null, straight:bool} for the routed selection
+
+// ── PRESETS ───────────────────────────────────────────────────────────────────
+const PRESETS = {
+  'Best now':   ()=>({ filt:(l)=>score(l,mode).tier==='green' }),
+  'Under 60':   ()=>({ maxTime:60 }),
+  'Avoid Boston':()=>({ filt:(l)=>!score(l,mode).bostonHeavy }),
+  'AM run':     ()=>({ mode:'am', maxTime:90 }),
+  'PM run':     ()=>({ mode:'pm', maxTime:120 }),
+  'Show all':   ()=>({ reset:true }),
+};
+
+// ── MAP INIT ──────────────────────────────────────────────────────────────────
+function initMap(){
+  map = L.map('map',{ center:[42.3,-71.3], zoom:8, zoomControl:true, attributionControl:true });
+  // primary dark tiles, with OSM fallback if they fail
+  tileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{
+    maxZoom:19, subdomains:'abcd', attribution:'© OSM © CARTO'
+  });
+  let failed=0;
+  tileLayer.on('tileerror', ()=>{
+    failed++;
+    if(failed===4){ // switch to fallback after repeated errors
+      map.removeLayer(tileLayer);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+    }
+  });
+  tileLayer.addTo(map);
+
+  // origin marker (kept in a variable so it can be moved)
+  originMarker = L.marker([ORIGIN.lat,ORIGIN.lng],{
+    icon:L.divIcon({className:'',html:`<div class="pin-origin" style="width:22px;height:22px">🏠</div>`,iconSize:[22,22],iconAnchor:[11,11]}),
+    zIndexOffset:1000
+  }).bindPopup(`<b>${ORIGIN.label}</b><br><small>Your starting point</small>`).addTo(map);
+
+  buildMarkers();
+  // critical: fix blank-map by recalculating size after layout settles
+  setTimeout(()=>{ map.invalidateSize(); fitToVisible(); }, 120);
+  setTimeout(()=>map.invalidateSize(), 400);
+  window.addEventListener('resize',()=>map.invalidateSize());
+}
+
+function pinIcon(loc, rank, mode){
+  const s = score(loc,mode);
+  const size = 26;
+  return L.divIcon({
+    className:'',
+    html:`<div class="pin ${loc.approx?'approx-pin':''}" style="width:${size}px;height:${size}px;background:${s.color}">${rank}</div>`,
+    iconSize:[size,size], iconAnchor:[size/2,size/2],
+  });
+}
+
+function buildMarkers(){
+  LOCATIONS.forEach((loc,i)=>{
+    const m = L.marker([loc.lat,loc.lng],{icon:pinIcon(loc,'?',mode)})
+      .bindPopup('',{maxWidth:280})
+      .on('click',()=>selectByIdx(i,true));
+    markers[i]=m;
+  });
+}
+
+function popupHtml(loc, rank, mode){
+  const s = score(loc,mode);
+  const tierLabel = s.tier==='green'?T('worth'):s.tier==='yellow'?T('depends'):T('skipunless');
+  return `<div style="font-family:-apple-system,Arial,sans-serif;min-width:230px">
+    <div style="font-size:14px;font-weight:700;margin-bottom:3px">#${rank} ${loc.name}</div>
+    <div style="font-size:11px;color:#555;margin-bottom:6px">${loc.type}${loc.approx?' · '+T('approxarea'):''}</div>
+    <div style="display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;color:#fff;background:${s.color};margin-bottom:7px">${tierLabel} — ${s.t} ${T('minlabel')}</div>
+    <table style="width:100%;border-collapse:collapse;font-size:12px">
+      <tr><td style="color:#777;padding:2px 4px">${T('miles')}</td><td style="padding:2px 4px">${loc.miles} mi</td></tr>
+      <tr style="background:${mode==='nt'?'#dbeafe':'transparent'}"><td style="color:#777;padding:2px 4px">${T('mnt')}</td><td style="padding:2px 4px">${loc.nt} min</td></tr>
+      <tr style="background:${mode==='am'?'#dbeafe':'transparent'}"><td style="color:#777;padding:2px 4px">${T('mam')}</td><td style="padding:2px 4px">${loc.am} min</td></tr>
+      <tr style="background:${mode==='pm'?'#dbeafe':'transparent'}"><td style="color:#777;padding:2px 4px">${T('mpm')}</td><td style="padding:2px 4px">${loc.pm} min</td></tr>
+      ${s.pmTrap?`<tr><td colspan="2" style="padding:4px;color:#b91c1c;font-weight:700;font-size:11px">⚠ ${T('pmadds')} +${s.pmPenalty} ${T('vsfree')}</td></tr>`:''}
+    </table>
+    ${originMoved?`<div style="font-size:10px;color:#7c3aed;margin-top:5px">${T('estnote')}</div>`:''}
+    ${(routeInfo && LOCATIONS[routeInfo.idx]===loc)?`<div style="margin-top:6px;padding:5px 8px;border-radius:7px;font-size:12px;font-weight:700;color:#fff;background:${routeInfo.straight?'#b45309':'#0369a1'}">${routeText(routeInfo)}</div>`:''}
+    ${loc.approx?`<div style="font-size:10px;color:#7c3aed;margin-top:5px">${T('approxnote')}</div>`:''}
+    <div style="display:flex;gap:6px;margin-top:8px">
+      <a href="https://www.google.com/maps/dir/?api=1&origin=${gOrigin()}&destination=${encodeURIComponent(loc.addr)}" target="_blank" style="flex:1;text-align:center;background:#1a73e8;color:#fff;padding:7px;border-radius:6px;font-size:12px;font-weight:600;text-decoration:none">Google Maps</a>
+      <a href="https://waze.com/ul?ll=${loc.lat},${loc.lng}&navigate=yes" target="_blank" style="flex:1;text-align:center;background:#33ccff;color:#06243a;padding:7px;border-radius:6px;font-size:12px;font-weight:600;text-decoration:none">Waze</a>
+    </div>
+  </div>`;
+}
+
+// ── VISIBILITY + RANKING ──────────────────────────────────────────────────────
+function visibleLocations(){
+  // filter, then sort by active-mode time → rank derives from this
+  let arr = LOCATIONS.map((loc,idx)=>({loc,idx}))
+    .filter(({loc})=> activeTypes.has(loc.type) && timeFor(loc,mode)<=maxTime);
+  if (activePreset && PRESETS[activePreset]){
+    const p = PRESETS[activePreset]();
+    if (p.filt) arr = arr.filter(({loc})=>p.filt(loc));
+  }
+  arr.sort((a,b)=> timeFor(a.loc,mode)-timeFor(b.loc,mode));
+  return arr; // [{loc,idx}] in rank order
+}
+
+// ── RENDER LIST ───────────────────────────────────────────────────────────────
+function render(){
+  const vis = visibleLocations();
+  const list = document.getElementById('list');
+  list.innerHTML='';
+
+  document.getElementById('count').textContent = `${vis.length} ${T('of')} ${LOCATIONS.length}`;
+
+  if (vis.length===0){
+    list.innerHTML=`<div id="empty">${T('nomatch')}<br>${T('trymore')}</div>`;
+  } else {
+    vis.forEach(({loc,idx},rank)=>{
+      const s = score(loc,mode);
+      const r = rank+1;
+      const el=document.createElement('div');
+      el.className='item'+(selectedIdx===idx?' selected':'');
+      el.innerHTML=`
+        <div class="rank bg-${s.tier}">${r}</div>
+        <div class="item-mid">
+          <div class="item-name">${loc.name}</div>
+          <div class="item-meta">
+            <span class="type-dot" style="background:${TYPE_COLORS[loc.type]}"></span>${TYPE_SHORT[loc.type]} · ${loc.miles} mi
+            ${loc.approx?`<span class="approx">${T('approxarea')}</span>`:''}
+            ${s.pmTrap?`<span class="pmflag">${T('pmadds')} +${s.pmPenalty}</span>`:''}
+            ${(routeInfo && routeInfo.idx===idx)?`<span class="routeline${routeInfo.straight?' straight':''}">${routeText(routeInfo)}</span>`:''}
+          </div>
+        </div>
+        <div class="item-right">
+          <div class="bigtime tier-${s.tier}">${s.t}<small> ${T('minlabel')}${originMoved?` <span class="est-tag">${T('est')}</span>`:''}</small></div>
+          <div class="navrow">
+            <a class="navbtn nav-g" href="https://www.google.com/maps/dir/?api=1&origin=${gOrigin()}&destination=${encodeURIComponent(loc.addr)}" target="_blank">Maps</a>
+            <a class="navbtn nav-w" href="https://waze.com/ul?ll=${loc.lat},${loc.lng}&navigate=yes" target="_blank">Waze</a>
+          </div>
+        </div>`;
+      el.addEventListener('click',e=>{
+        if (e.target.closest('.navbtn')) return;
+        selectByIdx(idx,true);
+      });
+      list.appendChild(el);
+    });
+  }
+
+  // update markers: visibility, color, rank number, popup
+  const visIdx = new Set(vis.map(v=>v.idx));
+  const rankOf = {}; vis.forEach((v,i)=>rankOf[v.idx]=i+1);
+  LOCATIONS.forEach((loc,idx)=>{
+    const m=markers[idx];
+    if (visIdx.has(idx)){
+      m.setIcon(pinIcon(loc,rankOf[idx],mode));
+      m.setPopupContent(popupHtml(loc,rankOf[idx],mode));
+      if (!map.hasLayer(m)) m.addTo(map);
+    } else {
+      if (map.hasLayer(m)) map.removeLayer(m);
+    }
+  });
+}
+
+function fitToVisible(){
+  const vis=visibleLocations();
+  const pts=vis.map(v=>[v.loc.lat,v.loc.lng]).concat([[ORIGIN.lat,ORIGIN.lng]]);
+  if (pts.length>1) map.fitBounds(pts,{padding:[28,28],maxZoom:11});
+}
+
+// ── ROUTING (OSRM live road route + straight-line fallback) ────────────────────
+let _routeStatusTimer=null;
+function routeStatus(msg, cls){
+  const el=document.getElementById('route-status');
+  if(_routeStatusTimer){ clearTimeout(_routeStatusTimer); _routeStatusTimer=null; }
+  if(!msg){ el.className=''; el.textContent=''; return; }
+  el.textContent=msg; el.className='show'+(cls?' '+cls:'');
+  // auto-hide settled (ok/warn) messages so the map stays clean
+  if(cls==='ok'||cls==='warn'){ _routeStatusTimer=setTimeout(()=>{ el.className=''; },4000); }
+}
+function clearRoute(){
+  if(routeLayer){ map.removeLayer(routeLayer); routeLayer=null; }
+  routeInfo=null;
+}
+// short human string for the routed value, used in list row + popup
+function routeText(info){
+  if(!info) return '';
+  if(info.straight) return `📐 ${T('rt_straight')}: ${info.miles} mi`;
+  return `🛣 ${T('rt_route')}: ${info.miles} mi · ${info.min} ${T('minlabel')}`;
+}
+// fetch a real driving route from the keyless OSRM demo server; fall back to a
+// dashed straight line on timeout/failure. Only ever one route on the map.
+async function drawRoute(idx){
+  const loc=LOCATIONS[idx];
+  clearRoute();
+  routeStatus(T('rt_routing'),'');
+  const url=`https://router.project-osrm.org/route/v1/driving/`
+    +`${ORIGIN.lng},${ORIGIN.lat};${loc.lng},${loc.lat}?overview=full&geometries=geojson`;
+  const ctrl=new AbortController();
+  const timer=setTimeout(()=>ctrl.abort(),8000);
+  try{
+    const res=await fetch(url,{signal:ctrl.signal,headers:{'Accept':'application/json'}});
+    if(!res.ok) throw new Error('http');
+    const data=await res.json();
+    if(!data.routes || !data.routes.length) throw new Error('noroute');
+    const r=data.routes[0];
+    // OSRM returns [lng,lat]; Leaflet needs [lat,lng]
+    const latlngs=r.geometry.coordinates.map(c=>[c[1],c[0]]);
+    const outline=L.polyline(latlngs,{color:'#0c0f14',weight:8,opacity:.5,lineCap:'round'});
+    const line=L.polyline(latlngs,{color:'#38bdf8',weight:4,opacity:.95,lineCap:'round'});
+    routeLayer=L.layerGroup([outline,line]).addTo(map);
+    routeInfo={ idx, miles:Math.round((r.distance/1609.34)*10)/10, min:Math.max(1,Math.round(r.duration/60)), straight:false };
+    routeStatus(routeText(routeInfo),'ok');
+  }catch(e){
+    // fallback: dashed straight line clearly labeled as an estimate
+    const latlngs=[[ORIGIN.lat,ORIGIN.lng],[loc.lat,loc.lng]];
+    routeLayer=L.polyline(latlngs,{color:'#fbbf24',weight:3,opacity:.9,dashArray:'6,9',lineCap:'round'}).addTo(map);
+    const miles=Math.round(haversine(ORIGIN.lat,ORIGIN.lng,loc.lat,loc.lng)*10)/10;
+    routeInfo={ idx, miles, min:null, straight:true };
+    routeStatus(T('rt_unavail'),'warn');
+  }finally{
+    clearTimeout(timer);
+  }
+  // refresh list + popup so the routed value shows alongside the estimates
+  if(selectedIdx===idx){
+    render();
+    if(markers[idx] && map.hasLayer(markers[idx])) markers[idx].openPopup();
+  }
+}
+
+function selectByIdx(idx, focusMap){
+  selectedIdx=idx;
+  render();
+  if (focusMap && markers[idx]){
+    const loc=LOCATIONS[idx];
+    map.setView([loc.lat,loc.lng], 12, {animate:true});
+    markers[idx].openPopup();
+  }
+  // scroll list row into view
+  const rows=document.querySelectorAll('.item');
+  const vis=visibleLocations();
+  const pos=vis.findIndex(v=>v.idx===idx);
+  if (pos>=0 && rows[pos]) rows[pos].scrollIntoView({behavior:'smooth',block:'nearest'});
+  // kick off the live route from the current origin to this location
+  drawRoute(idx);
+}
+
+// ── CONTROLS ──────────────────────────────────────────────────────────────────
+function buildPresets(){
+  const c=document.getElementById('presets');
+  c.innerHTML='';
+  PRESET_KEYS.forEach(key=>{
+    const b=document.createElement('button');
+    b.className='preset'; b.textContent=T(PRESET_TKEY[key]); b.dataset.key=key;
+    if (activePreset===key) b.classList.add('active');
+    b.addEventListener('click',()=>applyPreset(key,b));
+    c.appendChild(b);
+  });
+}
+function applyPreset(name,btn){
+  const p=PRESETS[name]();
+  document.querySelectorAll('.preset').forEach(x=>x.classList.remove('active'));
+  if (p.reset){
+    activePreset=null; maxTime=150; activeTypes=new Set(Object.keys(TYPE_COLORS));
+    syncChips(); syncSlider();
+  } else {
+    activePreset = p.filt ? name : null;
+    if (p.mode){ mode=p.mode; syncModeButtons(); }
+    if (p.maxTime){ maxTime=p.maxTime; syncSlider(); }
+    btn.classList.add('active');
+  }
+  render(); fitToVisible();
+}
+function syncModeButtons(){
+  document.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
+}
+function syncSlider(){
+  const s=document.getElementById('time-slider'); s.value=maxTime;
+  document.getElementById('time-label').textContent = maxTime>=150?T('anytime'):maxTime+' '+T('minlabel');
+}
+function syncChips(){
+  document.querySelectorAll('.chip').forEach(c=>c.classList.toggle('off',!activeTypes.has(c.dataset.type)));
+}
+function buildChips(){
+  const c=document.getElementById('chips');
+  Object.entries(TYPE_COLORS).forEach(([type,color])=>{
+    const chip=document.createElement('div');
+    chip.className='chip'; chip.dataset.type=type; chip.textContent=TYPE_SHORT[type];
+    chip.style.background=color+'22'; chip.style.color=color; chip.style.borderColor=color;
+    chip.addEventListener('click',()=>{
+      if (activeTypes.has(type)){ if(activeTypes.size===1) return; activeTypes.delete(type); }
+      else activeTypes.add(type);
+      syncChips(); render(); fitToVisible();
+    });
+    c.appendChild(chip);
+  });
+}
+
+document.querySelectorAll('.mode-btn').forEach(b=>{
+  b.addEventListener('click',()=>{
+    mode=b.dataset.mode; syncModeButtons();
+    // changing mode invalidates a tier-based preset
+    if (activePreset){ activePreset=null; document.querySelectorAll('.preset').forEach(x=>x.classList.remove('active')); }
+    render(); fitToVisible();
+  });
+});
+document.getElementById('time-slider').addEventListener('input',function(){
+  maxTime=parseInt(this.value);
+  document.getElementById('time-label').textContent = maxTime>=150?T('anytime'):maxTime+' '+T('minlabel');
+  if (activePreset){ activePreset=null; document.querySelectorAll('.preset').forEach(x=>x.classList.remove('active')); }
+  render();
+});
+document.getElementById('time-slider').addEventListener('change',fitToVisible);
+
+document.getElementById('filter-toggle').addEventListener('click',function(){
+  this.classList.toggle('open');
+  document.getElementById('filter-body').classList.toggle('open');
+  setTimeout(()=>map.invalidateSize(),260);
+});
+document.getElementById('map-collapse').addEventListener('click',function(){
+  const w=document.getElementById('map-wrap');
+  w.classList.toggle('collapsed');
+  this.textContent = w.classList.contains('collapsed')?T('showmap'):T('hidemap');
+  setTimeout(()=>map.invalidateSize(),260);
+});
+
+// ── ORIGIN CONTROLS ───────────────────────────────────────────────────────────
+function setOrigin(lat, lng, label, isHome){
+  ORIGIN = { lat, lng, label };
+  originMoved = !isHome;
+  recomputeForOrigin();
+  // origin moved → any drawn route is stale; clear it (next selection re-routes)
+  clearRoute(); routeStatus(null);
+  // move the home marker + refresh its popup
+  originMarker.setLatLng([lat,lng]).bindPopup(`<b>${label}</b><br><small>Your starting point</small>`);
+  document.getElementById('origin-name').textContent = label;
+  // any active tier-based preset depends on times → drop it to avoid stale filtering
+  if (activePreset){ activePreset=null; document.querySelectorAll('.preset').forEach(x=>x.classList.remove('active')); }
+  render();
+  fitToVisible();
+}
+
+function originStatus(msg, cls){
+  const el=document.getElementById('origin-status');
+  el.textContent=msg||''; el.className=cls||'';
+}
+
+// free geocoder — OpenStreetMap Nominatim, no API key
+async function geocode(query){
+  const url=`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=${encodeURIComponent(query)}`;
+  const ctrl=new AbortController();
+  const t=setTimeout(()=>ctrl.abort(),8000);
+  let res;
+  // try/finally guarantees the abort timer is cleared on every exit path
+  try{
+    try{ res=await fetch(url,{headers:{'Accept':'application/json'},signal:ctrl.signal}); }
+    catch(e){ throw new Error(T('err_blocked')); }
+    if(!res.ok) throw new Error(T('err_busy'));
+    const data=await res.json();
+    if(!data.length) throw new Error(T('err_nomatch'));
+    const hit=data[0];
+    let label=hit.display_name.split(',').slice(0,3).map(s=>s.trim()).join(', ');
+    return { lat:parseFloat(hit.lat), lng:parseFloat(hit.lon), label };
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+// US state full name → 2-letter abbreviation (Nominatim returns the full `state`
+// name, NOT a `state_code` field — the old code read a field that never exists)
+const STATE_ABBR={
+  'Alabama':'AL','Alaska':'AK','Arizona':'AZ','Arkansas':'AR','California':'CA','Colorado':'CO',
+  'Connecticut':'CT','Delaware':'DE','District of Columbia':'DC','Florida':'FL','Georgia':'GA',
+  'Hawaii':'HI','Idaho':'ID','Illinois':'IL','Indiana':'IN','Iowa':'IA','Kansas':'KS','Kentucky':'KY',
+  'Louisiana':'LA','Maine':'ME','Maryland':'MD','Massachusetts':'MA','Michigan':'MI','Minnesota':'MN',
+  'Mississippi':'MS','Missouri':'MO','Montana':'MT','Nebraska':'NE','Nevada':'NV','New Hampshire':'NH',
+  'New Jersey':'NJ','New Mexico':'NM','New York':'NY','North Carolina':'NC','North Dakota':'ND','Ohio':'OH',
+  'Oklahoma':'OK','Oregon':'OR','Pennsylvania':'PA','Rhode Island':'RI','South Carolina':'SC',
+  'South Dakota':'SD','Tennessee':'TN','Texas':'TX','Utah':'UT','Vermont':'VT','Virginia':'VA',
+  'Washington':'WA','West Virginia':'WV','Wisconsin':'WI','Wyoming':'WY',
+};
+// reverse geocode for GPS → friendly name (best effort)
+async function reverseGeocode(lat,lng){
+  try{
+    const url=`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=12`;
+    const res=await fetch(url,{headers:{'Accept':'application/json'}});
+    const d=await res.json();
+    const a=d.address||{};
+    const city=a.city||a.town||a.village||a.hamlet||a.county||'';
+    const stateFull=a.state||'';
+    const state=STATE_ABBR[stateFull]||stateFull;   // abbreviate when known, else full name
+    return [city,state].filter(Boolean).join(', ')||'My location';
+  }catch{ return 'My location'; }
+}
+
+// panel toggle
+document.getElementById('origin-edit').addEventListener('click',()=>{
+  document.getElementById('origin-panel').classList.toggle('open');
+});
+
+// ── OFFLINE TOWN PICKER (works with no network, no GPS) ───────────────────────
+// Common starting points around the region — coords baked in so no lookup needed.
+const TOWNS = [
+  ['Leominster',42.5251,-71.7598],['Worcester',42.2626,-71.8023],['Fitchburg',42.5834,-71.8023],
+  ['Marlborough',42.3459,-71.5523],['Framingham',42.2793,-71.4162],['Lowell',42.6334,-71.3162],
+  ['Nashua NH',42.7654,-71.4676],['Lawrence',42.7070,-71.1631],['Lexington',42.4473,-71.2245],
+  ['Waltham',42.3765,-71.2356],['Cambridge',42.3736,-71.1097],['Boston',42.3601,-71.0589],
+  ['Quincy',42.2529,-71.0023],['Brockton',42.0834,-71.0184],['Gardner',42.5751,-71.9981],
+];
+function buildTowns(){
+  const c=document.getElementById('origin-quick');
+  TOWNS.forEach(([name,lat,lng])=>{
+    const b=document.createElement('button');
+    b.className='town'+(name==='Leominster'?' sel':'');
+    b.textContent=name;
+    b.addEventListener('click',()=>{
+      document.querySelectorAll('.town').forEach(t=>t.classList.remove('sel'));
+      b.classList.add('sel');
+      const isHome = name==='Leominster';
+      setOrigin(lat,lng,isHome?HOME.label:name+', MA',isHome);
+      originStatus(isHome?T('st_home'):'✓ '+name+' '+T('st_reest'), isHome?'ok':'warn');
+    });
+    c.appendChild(b);
+  });
+}
+buildTowns();
+
+
+// GPS
+document.getElementById('use-gps').addEventListener('click',()=>{
+  if(!navigator.geolocation){ originStatus(T('st_gpsoff'),'err'); return; }
+  if(!window.isSecureContext){ originStatus(T('st_https'),'warn'); }
+  originStatus(T('st_locating'),'');
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    const {latitude,longitude}=pos.coords;
+    setOrigin(latitude,longitude,'My location',false);   // set immediately
+    originStatus(T('st_gpsloc')+T('st_reest'),'warn');
+    // then try to upgrade the label (best effort, won't block)
+    try{ const label=await reverseGeocode(latitude,longitude);
+      ORIGIN.label=label; document.getElementById('origin-name').textContent=label;
+      originMarker.bindPopup(`<b>${label}</b><br><small>Your starting point</small>`);
+    }catch{}
+  },err=>{
+    let msg=T('st_couldnt');
+    if(err.code===1) msg=T('st_denied');
+    if(err.code===3) msg=T('st_timeout');
+    originStatus(msg,'err');
+  },{enableHighAccuracy:true,timeout:10000,maximumAge:60000});
+});
+
+// manual address / city / ZIP
+async function doGeocode(){
+  const q=document.getElementById('origin-input').value.trim();
+  if(!q){ originStatus(T('st_typefirst'),''); return; }
+  originStatus(T('st_search'),'');
+  try{
+    const {lat,lng,label}=await geocode(q);
+    setOrigin(lat,lng,label,false);
+    originStatus(T('st_originset')+T('st_reest'),'warn');
+  }catch(e){ originStatus('✕ '+e.message,'err'); }
+}
+document.getElementById('origin-go').addEventListener('click',doGeocode);
+document.getElementById('origin-input').addEventListener('keydown',e=>{ if(e.key==='Enter') doGeocode(); });
+
+// reset
+document.getElementById('reset-origin').addEventListener('click',()=>{
+  setOrigin(HOME.lat,HOME.lng,HOME.label,true);
+  document.getElementById('origin-input').value='';
+  originStatus(T('st_back'),'ok');
+});
+
+// ── LANGUAGE SWITCHING ────────────────────────────────────────────────────────
+function applyLang(){
+  // text nodes flagged with data-t
+  document.querySelectorAll('[data-t]').forEach(el=>{
+    const k=el.getAttribute('data-t');
+    if (I18N[lang][k]!==undefined) el.textContent=T(k);
+  });
+  // special cases
+  document.getElementById('t-title').textContent=T('title');
+  document.getElementById('t-startlabel').textContent=T('startlabel');
+  document.getElementById('origin-input').placeholder=T('addrph');
+  // slider label
+  document.getElementById('time-label').textContent = maxTime>=150?T('anytime'):maxTime+' '+T('minlabel');
+  // map collapse button respects current state
+  const w=document.getElementById('map-wrap');
+  document.getElementById('map-collapse').textContent = w.classList.contains('collapsed')?T('showmap'):T('hidemap');
+  // rebuild presets (translated labels) and re-render list/popups
+  buildPresets();
+  render();
+}
+document.querySelectorAll('.lang-btn').forEach(b=>{
+  b.addEventListener('click',()=>{
+    lang=b.dataset.lang;
+    document.querySelectorAll('.lang-btn').forEach(x=>x.classList.toggle('active',x===b));
+    applyLang();
+  });
+});
+
+// ── BOOT ──────────────────────────────────────────────────────────────────────
+buildPresets(); buildChips(); initMap(); recomputeForOrigin(); render();
+</script>
+</body>
+</html>
